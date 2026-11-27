@@ -1,0 +1,1227 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>
+        {% if page == 'historis' %}
+            Data Historis
+        {% elif page == 'prediksi' %}
+            Prediksi Harga
+        {% else %}
+            Dashboard
+        {% endif %}
+        | Prediksi Sembako
+    </title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="icon"
+      type="image/png"
+      href="{{ url_for('static', filename='images/logo.png') }}">
+</head>
+
+<body>
+
+<div class="app-shell">
+
+    <!-- ================================================= -->
+    <!-- SIDEBAR -->
+    <!-- ================================================= -->
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-logo">
+                <img src="{{ url_for('static', filename='images/logo.png') }}"
+                    alt="Logo Prediksi Sembako">
+            </div>
+
+            <div class="brand-info">
+                <strong>Prediksi Sembako</strong>
+                <span>Fuzzy Time Series Chen</span>
+            </div>
+        </div>
+
+        <div class="side-label">MENU UTAMA</div>
+
+        <nav class="side-nav">
+
+            <a href="{{ url_for('dashboard', page='dashboard') }}"
+               class="{{ 'active' if page == 'dashboard' else '' }}">
+
+                <span>▦</span>
+                <span>Dashboard</span>
+
+            </a>
+
+            <a href="{{ url_for('dashboard', page='historis') }}"
+               class="{{ 'active' if page == 'historis' else '' }}">
+
+                <span>▤</span>
+                <span>Data Historis</span>
+
+            </a>
+
+            <a href="{{ url_for('dashboard', page='prediksi') }}"
+               class="{{ 'active' if page == 'prediksi' else '' }}">
+
+                <span>⌁</span>
+                <span>Prediksi Komoditas</span>
+
+            </a>
+
+        </nav>
+
+
+        <!-- UPLOAD DATA -->
+
+        <div class="side-label upload-heading">
+            UPLOAD DATA
+        </div>
+
+        <form action="{{ url_for('upload') }}"
+              method="POST"
+              enctype="multipart/form-data"
+              class="upload-form">
+
+            <label for="files" class="upload-drop">
+
+                <span class="upload-icon">＋</span>
+
+                <strong>Pilih File CSV</strong>
+
+                <small>
+                    Unggah maksimal 11 file sekaligus
+                </small>
+
+            </label>
+
+            <input
+                type="file"
+                id="files"
+                name="files"
+                accept=".csv,text/csv"
+                multiple
+                required
+            >
+
+            <div id="file-names" class="file-names">
+                Belum ada file dipilih
+            </div>
+
+            <button type="submit" class="btn-upload">
+                Unggah Data
+            </button>
+
+        </form>
+
+
+        <!-- STATUS UPLOAD -->
+
+        <div class="upload-status">
+
+            <div>
+                <span>Komoditas tersimpan</span>
+
+                <strong>
+                    {{ upload_count }}/{{ max_files }}
+                </strong>
+            </div>
+
+            <div class="progress">
+                <span
+                    id="upload-progress-bar"
+                    data-width="{{ (upload_count / max_files * 100) if max_files else 0 }}%">
+                </span>
+            </div>
+
+        </div>
+
+
+        <div class="sidebar-foot">
+            Sistem Prediksi Harga Sembako
+            <br>
+            Menggunakan FTS Model Chen
+        </div>
+
+    </aside>
+
+
+    <!-- ================================================= -->
+    <!-- KONTEN UTAMA -->
+    <!-- ================================================= -->
+
+    <main class="main-area">
+
+        <header class="topbar">
+
+            <div>
+
+                <p class="eyebrow">
+                    SISTEM PREDIKSI HARGA SEMBAKO
+                </p>
+
+                <h1>
+                    {% if page == 'historis' %}
+                        Data Historis
+                    {% elif page == 'prediksi' %}
+                        Prediksi Komoditas
+                    {% else %}
+                        Dashboard
+                    {% endif %}
+                </h1>
+
+            </div>
+
+            <span class="method-pill">
+                Fuzzy Time Series · Chen
+            </span>
+
+        </header>
+
+
+        <div class="page-content">
+
+
+            <!-- ========================================= -->
+            <!-- NOTIFIKASI -->
+            <!-- ========================================= -->
+
+            {% if error %}
+
+                <div class="alert alert-error">
+                    {{ error }}
+                </div>
+
+            {% endif %}
+
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+
+                {% for category, message in messages %}
+
+                    <div class="alert
+                        {{ 'alert-success' if category == 'success' else 'alert-error' }}">
+
+                        {{ message }}
+
+                    </div>
+
+                {% endfor %}
+
+            {% endwith %}
+
+
+            {% if upload_success %}
+
+                <div class="alert alert-success">
+
+                    <strong>Berhasil diunggah:</strong>
+
+                    {{ upload_success | join(', ') }}
+
+                </div>
+
+            {% endif %}
+
+
+            {% if upload_errors %}
+
+                <div class="alert alert-error">
+
+                    <strong>File gagal diproses:</strong>
+
+                    <ul>
+
+                        {% for e in upload_errors %}
+
+                            <li>{{ e }}</li>
+
+                        {% endfor %}
+
+                    </ul>
+
+                </div>
+
+            {% endif %}
+
+
+
+            <!-- ========================================= -->
+            <!-- KONFIRMASI PEMBARUAN DATA -->
+            <!-- ========================================= -->
+
+            {% if upload_conflicts %}
+
+                <section class="panel">
+
+                    <div class="panel-head">
+
+                        <div>
+
+                            <h2>
+                                Komoditas Sudah Memiliki Data
+                            </h2>
+
+                            <p>
+                                Tentukan tindakan untuk setiap komoditas.
+                                Data lama belum diubah.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+
+                    <form
+                        action="{{ url_for('confirm_upload') }}"
+                        method="POST"
+                    >
+
+                        {% for item in upload_conflicts %}
+
+                            <div class="conflict-row">
+
+                                <div>
+
+                                    <strong>
+                                        {{ item.name }}
+                                    </strong>
+
+                                    <small>
+                                        {{ item.filename }}
+                                        ·
+                                        {{ item.rows }} observasi baru
+                                    </small>
+
+                                </div>
+
+
+                                <select name="mode_{{ item.token }}">
+
+                                    <option value="append">
+                                        Tambahkan ke data lama
+                                    </option>
+
+                                    <option value="replace">
+                                        Ganti seluruh data lama
+                                    </option>
+
+                                </select>
+
+                            </div>
+
+                        {% endfor %}
+
+
+                        <button
+                            type="submit"
+                            class="btn-upload"
+                        >
+                            Konfirmasi Pembaruan Data
+                        </button>
+
+                    </form>
+
+                </section>
+
+            {% endif %}
+
+
+
+            <!-- ========================================= -->
+            <!-- HALAMAN DASHBOARD -->
+            <!-- ========================================= -->
+
+            {% if page == 'dashboard' %}
+
+
+                <section class="welcome">
+
+                    <div>
+
+                        <h2>
+                            Ringkasan Data Komoditas
+                        </h2>
+
+                        <p>
+                            Sistem prediksi harga sembako menggunakan
+                            Fuzzy Time Series Model Chen.
+                            Unggah file CSV melalui sidebar untuk
+                            mengelola data historis.
+                        </p>
+
+                    </div>
+
+                    <div class="welcome-icon">
+                        ⌁
+                    </div>
+
+                </section>
+
+
+
+                <!-- STATISTIK -->
+
+                <div class="stats-grid">
+
+                    <article class="stat-card">
+
+                        <span>
+                            Komoditas Terunggah
+                        </span>
+
+                        <strong>
+                            {{ upload_count }}
+                        </strong>
+
+                        <small>
+                            Dari {{ max_files }} komoditas
+                        </small>
+
+                    </article>
+
+
+                    <article class="stat-card">
+
+                        <span>
+                            Total Observasi
+                        </span>
+
+                        <strong>
+                            {{ loaded | sum(attribute='count') }}
+                        </strong>
+
+                        <small>
+                            Seluruh data historis
+                        </small>
+
+                    </article>
+
+
+                    <article class="stat-card">
+
+                        <span>
+                            Metode Prediksi
+                        </span>
+
+                        <strong class="method-stat">
+                            FTS Chen
+                        </strong>
+
+                        <small>
+                            Frekuensi data asli dipertahankan
+                        </small>
+
+                    </article>
+
+                </div>
+
+
+
+                <!-- GRAFIK HISTORIS SELURUH KOMODITAS -->
+
+                {% if loaded %}
+
+                    <section class="panel">
+
+                        <div class="panel-head">
+
+                            <div>
+
+                                <h2>
+                                    Grafik Historis Seluruh Komoditas
+                                </h2>
+
+                                <p>
+                                    Visualisasi harga berdasarkan tanggal
+                                    observasi masing-masing komoditas.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <div class="chart-container">
+
+                            <canvas id="allCommodityChart"></canvas>
+
+                        </div>
+
+                    </section>
+
+                {% endif %}
+
+
+                <!-- TABEL KOMODITAS -->
+
+                <section class="panel">
+
+                    <div class="panel-head">
+
+                        <div>
+
+                            <h2>
+                                Data Komoditas
+                            </h2>
+
+                            <p>
+                                Daftar komoditas yang telah tersimpan
+                                dalam database.
+                            </p>
+
+                        </div>
+
+                        <a
+                            class="text-link"
+                            href="{{ url_for('dashboard', page='historis') }}"
+                        >
+                            Kelola Data →
+                        </a>
+
+                    </div>
+
+
+                    {% if loaded %}
+
+                        <div class="table-wrap">
+
+                            <table>
+
+                                <thead>
+
+                                    <tr>
+
+                                        <th>No.</th>
+                                        <th>Komoditas</th>
+                                        <th>Jumlah Data</th>
+                                        <th>Tanggal Awal</th>
+                                        <th>Tanggal Terakhir</th>
+                                        <th>Harga Terakhir</th>
+                                        <th>Aksi</th>
+
+                                    </tr>
+
+                                </thead>
+
+
+                                <tbody>
+
+                                    {% for item in loaded %}
+
+                                        <tr>
+
+                                            <td>
+                                                {{ loop.index }}
+                                            </td>
+
+                                            <td>
+                                                <strong>
+                                                    {{ item.name }}
+                                                </strong>
+                                            </td>
+
+                                            <td>
+                                                {{ item.count }}
+                                            </td>
+
+                                            <td>
+                                                {{ item.start }}
+                                            </td>
+
+                                            <td>
+                                                {{ item.end }}
+                                            </td>
+
+                                            <td>
+                                                Rp
+                                                {{ '{:,.0f}'.format(item.latest or 0).replace(',', '.') }}
+                                                /{{ item.unit }}
+                                            </td>
+
+                                            <td>
+
+                                                <a
+                                                    class="table-link"
+                                                    href="{{ url_for(
+                                                        'dashboard',
+                                                        page='historis',
+                                                        komoditas=item.id
+                                                    ) }}"
+                                                >
+                                                    Detail
+                                                </a>
+
+                                            </td>
+
+                                        </tr>
+
+                                    {% endfor %}
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    {% else %}
+
+                        <div class="empty-state">
+
+                            <div>▤</div>
+
+                            <strong>
+                                Belum Ada Data Historis
+                            </strong>
+
+                            <p>
+                                Gunakan fitur Upload Data pada sidebar
+                                untuk memasukkan data komoditas.
+                            </p>
+
+                        </div>
+
+                    {% endif %}
+
+                </section>
+
+
+
+            <!-- ========================================= -->
+            <!-- HALAMAN DATA HISTORIS -->
+            <!-- ========================================= -->
+
+            {% elif page == 'historis' %}
+
+
+                <section class="panel">
+
+                    <div class="panel-head">
+
+                        <div>
+
+                            <h2>
+                                Pengelolaan Data Historis
+                            </h2>
+
+                            <p>
+                                Pilih komoditas untuk melihat,
+                                mengubah, atau menghapus observasi.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+
+
+                    <!-- PILIH KOMODITAS -->
+
+                    {% if loaded %}
+
+                        <div class="commodity-grid">
+
+                            {% for item in loaded %}
+
+                                <a
+                                    class="commodity-card
+                                    {{ 'selected' if selected_commodity == item.id else '' }}"
+
+                                    href="{{ url_for(
+                                        'dashboard',
+                                        page='historis',
+                                        komoditas=item.id
+                                    ) }}"
+                                >
+
+                                    <strong>
+                                        {{ item.name }}
+                                    </strong>
+
+                                    <small>
+                                        {{ item.count }} observasi
+                                    </small>
+
+                                    <small>
+                                        Data terakhir: {{ item.end }}
+                                    </small>
+
+                                </a>
+
+                            {% endfor %}
+
+                        </div>
+
+                    {% endif %}
+
+
+
+                    <!-- DATA KOMODITAS TERPILIH -->
+
+                    {% if selected_commodity and selected_data %}
+
+
+                        <div class="historical-heading">
+
+                            <div>
+
+                                <h3 class="subheading">
+                                    {{ selected_name }}
+                                </h3>
+
+                                <p>
+                                    Jumlah observasi:
+                                    {{ selected_data | length }}
+                                </p>
+
+                            </div>
+
+
+                            <!-- HAPUS SELURUH KOMODITAS -->
+
+                            <form
+                                action="{{ url_for(
+                                    'remove_commodity',
+                                    commodity_id=selected_commodity
+                                ) }}"
+                                method="POST"
+
+                                onsubmit="return confirm(
+                                    'PERINGATAN! Seluruh data komoditas ini akan dihapus. Lanjutkan?'
+                                )"
+                            >
+
+                                <button
+                                    type="submit"
+                                    class="btn-danger"
+                                >
+                                    Hapus Seluruh Komoditas
+                                </button>
+
+                            </form>
+
+                        </div>
+
+
+
+                        <!-- TABEL DATA HISTORIS -->
+
+                        <div class="table-wrap">
+
+                            <table>
+
+                                <thead>
+
+                                    <tr>
+
+                                        <th>No.</th>
+                                        <th>Tanggal</th>
+                                        <th>Harga (Rp)</th>
+                                        <th>Aksi</th>
+
+                                    </tr>
+
+                                </thead>
+
+
+                                <tbody>
+
+                                    {% for row in selected_data %}
+
+                                        <tr>
+
+                                            <td>
+                                                {{ loop.index }}
+                                            </td>
+
+                                            <td>
+
+                                                <form
+                                                    id="edit-{{ row.id }}"
+                                                    action="{{ url_for(
+                                                        'edit_observation',
+                                                        observation_id=row.id
+                                                    ) }}"
+                                                    method="POST"
+                                                >
+
+                                                    <input
+                                                        type="hidden"
+                                                        name="komoditas"
+                                                        value="{{ selected_commodity }}"
+                                                    >
+
+                                                    <input
+                                                        type="date"
+                                                        name="tanggal"
+                                                        value="{{ row.Tanggal.strftime('%Y-%m-%d') if row.Tanggal.strftime is defined else row.Tanggal }}"
+                                                        required
+                                                        class="table-input"
+                                                    >
+
+                                                </form>
+
+                                            </td>
+
+
+                                            <td>
+
+                                                <input
+                                                    type="number"
+                                                    name="harga"
+                                                    form="edit-{{ row.id }}"
+                                                    value="{{ row.Harga }}"
+                                                    min="1"
+                                                    step="any"
+                                                    required
+                                                    class="table-input price-input"
+                                                >
+
+                                            </td>
+
+
+                                            <td>
+
+                                                <div class="actions-cell">
+
+                                                    <button
+                                                        type="submit"
+                                                        form="edit-{{ row.id }}"
+                                                        class="table-link"
+                                                    >
+                                                        Simpan
+                                                    </button>
+
+
+                                                    <form
+                                                        action="{{ url_for(
+                                                            'remove_observation',
+                                                            observation_id=row.id
+                                                        ) }}"
+                                                        method="POST"
+
+                                                        onsubmit="return confirm(
+                                                            'Apakah Anda yakin ingin menghapus observasi ini?'
+                                                        )"
+                                                    >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="komoditas"
+                                                            value="{{ selected_commodity }}"
+                                                        >
+
+                                                        <button
+                                                            type="submit"
+                                                            class="link-danger"
+                                                        >
+                                                            Hapus
+                                                        </button>
+
+                                                    </form>
+
+                                                </div>
+
+                                            </td>
+
+                                        </tr>
+
+                                    {% endfor %}
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+
+                        <p class="table-note">
+
+                            Perubahan tanggal dan harga hanya disimpan
+                            setelah tombol Simpan ditekan.
+
+                        </p>
+
+
+                    {% elif not loaded %}
+
+
+                        <div class="empty-state">
+
+                            <strong>
+                                Belum Ada Data
+                            </strong>
+
+                            <p>
+                                Unggah file CSV melalui sidebar
+                                untuk memulai pengelolaan data.
+                            </p>
+
+                        </div>
+
+
+                    {% else %}
+
+
+                        <div class="empty-state">
+
+                            <strong>
+                                Pilih Komoditas
+                            </strong>
+
+                            <p>
+                                Pilih salah satu komoditas di atas
+                                untuk menampilkan data historis.
+                            </p>
+
+                        </div>
+
+                    {% endif %}
+
+                </section>
+
+
+
+            <!-- ========================================= -->
+            <!-- HALAMAN PREDIKSI -->
+            <!-- ========================================= -->
+
+            {% elif page == 'prediksi' %}
+
+
+                <section class="panel forecast-panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h2>Prediksi Harga Komoditas</h2>
+                        <p>
+                            Pilih komoditas dan jumlah periode untuk memperkirakan
+                            harga mingguan menggunakan metode Fuzzy Time Series Model Chen.
+                        </p>
+                    </div>
+                </div>
+
+
+
+                    {% if loaded %}
+
+
+                        <form
+                            action="{{ url_for('predict') }}"
+                            method="POST"
+                            class="forecast-form"
+                        >
+
+                            <label for="komoditas">
+                                Pilih Komoditas
+                            </label>
+
+                            <select
+                                id="komoditas"
+                                name="komoditas"
+                                required
+                            >
+
+                                {% for item in loaded %}
+
+                                    <option value="{{ item.id }}">
+
+                                        {{ item.name }}
+                                        ({{ item.count }} observasi)
+
+                                    </option>
+
+                                {% endfor %}
+
+                            </select>
+
+
+
+                            <label for="jumlah_periode">
+                                Jumlah Periode Prediksi
+                            </label>
+
+                            <select
+                                id="jumlah_periode"
+                                name="jumlah_periode"
+                            >
+
+                                {% for n in range(1, 11) %}
+
+                                    <option
+                                        value="{{ n }}"
+                                        {{ 'selected' if n == 1 else '' }}
+                                    >
+
+                                        {{ n }} Periode
+
+                                    </option>
+
+                                {% endfor %}
+
+                            </select>
+
+
+
+                            <button
+                                type="submit"
+                                class="btn-predict"
+                            >
+
+                                Hitung Prediksi
+
+                            </button>
+
+                        </form>
+
+
+                    {% else %}
+
+
+                        <div class="empty-state">
+
+                            <strong>
+                                Data Belum Tersedia
+                            </strong>
+
+                            <p>
+                                Unggah minimal satu file CSV
+                                melalui sidebar sebelum melakukan prediksi.
+                            </p>
+
+                        </div>
+
+
+                    {% endif %}
+
+                </section>
+
+
+            {% endif %}
+
+
+        </div>
+
+    </main>
+
+</div>
+
+
+
+<!-- ================================================= -->
+<!-- JAVASCRIPT -->
+<!-- ================================================= -->
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+
+<script>
+
+    // Menampilkan nama file yang dipilih
+
+    const fileInput = document.getElementById("files");
+
+    if (fileInput) {
+
+        fileInput.addEventListener("change", function () {
+
+            const display = document.getElementById("file-names");
+
+            if (!this.files.length) {
+
+                display.textContent = "Belum ada file dipilih";
+
+                return;
+
+            }
+
+            const names = Array.from(this.files)
+                .map(file => file.name);
+
+            display.textContent = names.length + " file dipilih: " +
+                names.join(", ");
+
+        });
+
+    }
+
+    // Mengatur lebar progress bar tanpa ekspresi Jinja di atribut CSS.
+    const progressBar = document.getElementById("upload-progress-bar");
+    if (progressBar) {
+        progressBar.style.width = progressBar.dataset.width || "0%";
+    }
+
+</script>
+
+
+
+<!-- ================================================= -->
+<!-- GRAFIK SELURUH KOMODITAS -->
+<!-- ================================================= -->
+
+{% if page == 'dashboard' and loaded %}
+
+<script type="application/json" id="commodity-data">{{ loaded | tojson }}</script>
+
+<script>
+
+    const commodityRows = JSON.parse(
+        document.getElementById("commodity-data").textContent
+    );
+
+    const dateLabels = [
+        ...new Set(
+            commodityRows.flatMap(
+                item => item.records.map(row => row.Tanggal)
+            )
+        )
+    ].sort();
+
+
+    const palette = [
+
+        "#15803d",
+        "#2563eb",
+        "#dc2626",
+        "#9333ea",
+        "#d97706",
+        "#0891b2",
+        "#4d7c0f",
+        "#be123c",
+        "#0f766e",
+        "#7c3aed",
+        "#475569"
+
+    ];
+
+
+    const commodityDatasets = commodityRows.map(
+        (item, index) => {
+
+            const values = new Map(
+                item.records.map(
+                    row => [row.Tanggal, row.Harga]
+                )
+            );
+
+            return {
+
+                label: item.name,
+
+                data: dateLabels.map(
+                    date => values.has(date)
+                        ? values.get(date)
+                        : null
+                ),
+
+                borderColor: palette[index % palette.length],
+
+                backgroundColor: palette[index % palette.length],
+
+                pointRadius: 1.5,
+
+                borderWidth: 2,
+
+                spanGaps: false,
+
+                tension: 0.12
+
+            };
+
+        }
+    );
+
+
+    const chartElement = document.getElementById(
+        "allCommodityChart"
+    );
+
+
+    if (chartElement) {
+
+        new Chart(chartElement, {
+
+            type: "line",
+
+            data: {
+
+                labels: dateLabels,
+
+                datasets: commodityDatasets
+
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                interaction: {
+
+                    intersect: false,
+
+                    mode: "index"
+
+                },
+
+                plugins: {
+
+                    legend: {
+
+                        position: "bottom"
+
+                    }
+
+                },
+
+                scales: {
+
+                    x: {
+
+                        title: {
+
+                            display: true,
+
+                            text: "Tanggal"
+
+                        }
+
+                    },
+
+                    y: {
+
+                        title: {
+
+                            display: true,
+
+                            text: "Harga (Rp)"
+
+                        },
+
+                        beginAtZero: false
+
+                    }
+
+                }
+
+            }
+
+        });
+
+    }
+
+</script>
+
+{% endif %}
+
+
+</body>
+</html>
+

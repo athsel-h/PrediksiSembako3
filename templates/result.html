@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hasil Prediksi - {{ result.commodity }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark">PS</span><span><strong>Prediksi Sembako</strong><small>FTS Model Chen</small></span></a>
+    <div class="side-label">MENU UTAMA</div>
+    <nav class="side-nav">
+      <a href="{{ url_for('dashboard', page='dashboard') }}">▦ <span>Dashboard</span></a>
+      <a href="{{ url_for('dashboard', page='historis') }}">▤ <span>Data Historis</span></a>
+      <a class="active" href="{{ url_for('dashboard', page='prediksi') }}">⌁ <span>Prediksi Harga</span></a>
+    </nav>
+    <div class="side-label upload-heading">UPLOAD DATA</div>
+    <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data" class="upload-form">
+      <label for="files" class="upload-drop"><span class="upload-icon">＋</span><strong>Pilih file CSV</strong><small>Unggah sampai 11 file sekaligus</small></label>
+      <input id="files" name="files" type="file" accept=".csv,text/csv" multiple required>
+      <div id="file-names" class="file-names">Belum ada file dipilih</div>
+      <button class="btn-upload" type="submit">Unggah Data</button>
+    </form>
+    <div class="upload-status"><div><span>File tersimpan</span><strong>{{ upload_count }}/{{ max_files }}</strong></div><div class="progress"><span style="width: {{ (upload_count / max_files * 100) if max_files else 0 }}%"></span></div></div>
+    <div class="sidebar-foot">Data tersimpan selama sesi penggunaan aplikasi.</div>
+  </aside>
+  <main class="main-area">
+    <header class="topbar"><div><p class="eyebrow">HASIL PERAMALAN</p><h1>Prediksi Harga {{ result.commodity }}</h1></div><span class="method-pill">FTS Chen · {{ result.frequency }}</span></header>
+    <div class="page-content">
+  <div class="toolbar">
+    <a class="btn-secondary" href="{{ url_for('dashboard', page='prediksi') }}">← Kembali ke prediksi</a>
+    <span class="muted">Satuan harga: {{ result.unit }}</span>
+  </div>
+
+
+  <details class="section" open>
+    <summary>Data Historis</summary>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Tanggal</th><th>Harga</th></tr></thead>
+      <tbody>{% for row in result.historical %}
+        <tr><td>{{ row.Tanggal }}</td><td>{{ "{:,.2f}".format(row.Harga).replace(",", "X").replace(".", ",").replace("X", ".") }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </details>
+
+  <details class="section">
+    <summary>Menentukan Himpunan Semesta</summary>
+    <div class="content">
+      <p>Harga minimum (Xmin): <strong>{{ result.universe.harga_min }}</strong></p>
+      <p>Harga maksimum (Xmax): <strong>{{ result.universe.harga_max }}</strong></p>
+      <p>Konstanta D1: <strong>{{ result.universe.D1 }}</strong> · Konstanta D2: <strong>{{ result.universe.D2 }}</strong></p>
+      <p>Batas bawah: Xmin − D1 = <strong>{{ result.universe.u_start }}</strong></p>
+      <p>Batas atas: Xmax + D2 = <strong>{{ result.universe.u_end }}</strong></p>
+    </div>
+  </details>
+
+  <details class="section">
+    <summary>Menentukan Panjang Interval</summary>
+    <div class="content">
+      <p>Rata-rata selisih absolut (D̄): <strong>{{ result.universe.D_bar }}</strong></p>
+      <p>Panjang interval: <strong>{{ result.universe.panjang_interval }}</strong></p>
+      <p>Jumlah interval: <strong>{{ result.universe.jumlah_interval }}</strong></p>
+      <div class="table-wrap"><table><thead><tr><th>Himpunan</th><th>Batas bawah</th><th>Batas atas</th></tr></thead>
+      <tbody>{% for item in result.intervals %}<tr><td>{{ item.label }}</td><td>{{ item.lower }}</td><td>{{ item.upper }}</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+  </details>
+
+  <details class="section">
+    <summary>Fuzzifikasi</summary>
+    <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Harga</th><th>Fuzzy</th></tr></thead>
+      <tbody>{% for row in result.fuzzy %}<tr><td>{{ row.Tanggal }}</td><td>{{ row.Harga }}</td><td>{{ row.Fuzzy }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+
+  <details class="section">
+    <summary>Fuzzy Logical Relationship (FLR)</summary>
+    <div class="table-wrap"><table><thead><tr><th>From</th><th>To</th></tr></thead>
+      <tbody>{% for row in result.flr %}<tr><td>{{ row["from"] }}</td><td>{{ row["to"] }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+
+  <details class="section">
+    <summary>Fuzzy Logical Relationship Group (FLRG)</summary>
+    <div class="table-wrap"><table><thead><tr><th>Antecedent</th><th>Consequents</th></tr></thead>
+      <tbody>{% for row in result.flrg %}<tr><td>{{ row["from"] }}</td><td>{{ row["to"] }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+
+  <details class="section" open>
+    <summary>Defuzzifikasi dan Hasil Prediksi</summary>
+    <div class="table-wrap"><table><thead><tr><th>Periode</th><th>Fuzzy State</th><th>Harga Prediksi (Rp)</th></tr></thead>
+      <tbody>{% for row in result.predictions %}<tr><td>{{ row.Periode }}</td><td>{{ row["Fuzzy State"] }}</td><td>{{ "{:,.2f}".format(row["Harga Prediksi"]).replace(",", "X").replace(".", ",").replace("X", ".") }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+
+  <details class="section" open>
+    <summary>Evaluasi Prediksi (MAPE)</summary>
+    <div class="metric">
+      <div class="metric-value">{{ "%.2f"|format(result.mape) }}%</div>
+      <div>Performa: <strong>{{ result.kategori }}</strong></div>
+      <small>Evaluasi in-sample berdasarkan data historis.</small>
+    </div>
+  </details>
+
+  <details class="section" open>
+    <summary>Grafik Harga {{ result.commodity }}</summary>
+    <div class="chart-container"><canvas id="forecastChart"></canvas></div>
+  </details>
+
+  <details class="section" open>
+    <summary>Perubahan Harga</summary>
+    <div class="table-wrap"><table><thead><tr><th>Periode</th><th>Harga</th></tr></thead><tbody>
+      {% for row in result.last_five %}<tr><td>{{ row.Tanggal }}</td><td>Rp {{ "{:,.0f}".format(row.Harga).replace(",", ".") }}</td></tr>{% endfor %}
+      <tr><th>Prediksi pertama</th><th>Rp {{ "{:,.0f}".format(result.first_prediction).replace(",", ".") }}</th></tr>
+    </tbody></table></div>
+    <div class="change-banner status-{{ result.change_status }}">
+      Harga {{ result.commodity }} diprediksi {{ result.change_status }}
+      sebesar {{ "%.2f"|format(result.change_pct|abs) }}% dibandingkan harga historis terakhir.
+    </div>
+  </details>
+</div>
+  </main>
+</div>
+
+<script>
+const historical = {{ result.historical|tojson }};
+const predicted = {{ result.predictions|tojson }};
+const labels = historical.map(x => x.Tanggal).concat(predicted.map(x => x.Tanggal));
+const histValues = historical.map(x => x.Harga).concat(predicted.map(() => null));
+const predValues = historical.map(() => null).concat(predicted.map(x => x["Harga Prediksi"]));
+if (historical.length && predicted.length) predValues[historical.length - 1] = historical[historical.length - 1].Harga;
+
+new Chart(document.getElementById("forecastChart"), {
+  type: "line",
+  data: {
+    labels,
+    datasets: [
+      { label: "Data Historis", data: histValues, borderColor: "#111827", backgroundColor: "#111827", pointRadius: 2, spanGaps: false, tension: 0.15 },
+      { label: "Prediksi", data: predValues, borderColor: "#dc2626", backgroundColor: "#dc2626", pointRadius: 4, borderDash: [6, 4], spanGaps: false, tension: 0.15 }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { intersect: false, mode: "index" },
+    scales: {
+      x: { title: { display: true, text: "Tanggal / Periode" } },
+      y: { title: { display: true, text: "Harga (Rp)" }, beginAtZero: false }
+    }
+  }
+});
+</script>
+</body>
+</html>
